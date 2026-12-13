@@ -6,7 +6,7 @@ import secrets
 import socket
 import ssl
 import time
-from datetime import datetime
+from datetime import date, datetime
 from functools import wraps
 
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
@@ -59,6 +59,35 @@ class User(db.Model):
     status = db.Column(db.Enum("Pending", "Active", "Blocked", name="status_enum"),
                        nullable=False, default="Pending")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+CROP_NAMES = ("Wheat", "Rice", "Cotton", "Maize", "Sugarcane")
+
+
+class Crop(db.Model):
+    """One crop planted by a farmer. The stage (Planted/Growing/Ready) is worked out from dates, not saved."""
+    __tablename__ = "crops"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    crop_name = db.Column(db.String(40), nullable=False)
+    sow_date = db.Column(db.Date, nullable=False)
+    harvest_date = db.Column(db.Date, nullable=False)
+    status = db.Column(db.Enum("Active", "Harvested", name="crop_status_enum"),
+                       nullable=False, default="Active")
+    yield_kg = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    @property
+    def stage(self):
+        """Ready to Harvest once harvest date is reached; Planted for the first 30 days; otherwise Growing."""
+        today = date.today()
+        if self.status == "Harvested":
+            return "Harvested"
+        if today >= self.harvest_date:
+            return "Ready to Harvest"
+        if (today - self.sow_date).days < 30:
+            return "Planted"
+        return "Growing"
 
 
 DUMMY_HASH = generate_password_hash("not-a-real-password")
@@ -155,6 +184,42 @@ def validate_registration(f):
     if not 2 <= len(location) <= 30:
         e["location"] = "Location must be 2 to 30 characters"
     return e, dict(name=name, username=username, role=role, phone=phone, location=location)
+
+
+def validate_crop(f):
+    """Check the Add Crop form. Returns (errors, cleaned values)."""
+    e = {}
+    crop_name = f.get("crop_name", "").strip()
+    sow_raw, harvest_raw = f.get("sow_date", ""), f.get("harvest_date", "")
+    sow = harvest = None
+    if crop_name not in CROP_NAMES:
+        e["crop_name"] = "Please choose a crop"
+    try:
+        sow = date.fromisoformat(sow_raw)
+    except ValueError:
+        e["sow_date"] = "Please enter the sowing date"
+    try:
+        harvest = date.fromisoformat(harvest_raw)
+    except ValueError:
+        e["harvest_date"] = "Please enter the expected harvest date"
+    if sow and sow > date.today():
+        e["sow_date"] = "Sowing date cannot be in the future"
+    if sow and harvest and harvest <= sow:
+        e["harvest_date"] = "Harvest date must be after the sowing date"
+    return e, dict(crop_name=crop_name, sow_date=sow, harvest_date=harvest)
+
+
+def validate_profile(f):
+    """Check the Update Profile form (same rules as registration). Returns (errors, cleaned values)."""
+    e = {}
+    name, phone, location = f.get("name", "").strip(), f.get("phone", "").strip(), f.get("location", "").strip()
+    if not 3 <= len(name) <= 40:
+        e["name"] = "Full name must be 3 to 40 characters"
+    if not re.fullmatch(r"[0-9+\-\s]{7,15}", phone):
+        e["phone"] = "7 to 15 digits, e.g. 0300-1234567"
+    if not 2 <= len(location) <= 30:
+        e["location"] = "Location must be 2 to 30 characters"
+    return e, dict(name=name, phone=phone, location=location)
 
 
 # ---------------- Access control ----------------
@@ -264,6 +329,54 @@ def login():
 def dashboard(user):
     """Show the welcome page for the logged-in user."""
     return render_template("dashboard.html", user=user)
+
+
+# ---------------- My Profile (all roles) ----------------
+@app.route("/profile", methods=["GET", "POST"])
+@login_required()
+def profile(user):
+    """Let the user update name, phone and location (username and role cannot be changed)."""
+    errors = {}
+    form = dict(name=user.name, phone=user.phone, location=user.location)
+    if request.method == "POST":
+        errors, cleaned = validate_profile(request.form)
+        if not errors:
+            user.name, user.phone, user.location = cleaned["name"], cleaned["phone"], cleaned["location"]
+            db.session.commit()
+            flash("Profile updated", "success")
+            return redirect(url_for("profile"))
+        form = dict(name=request.form.get("name", ""), phone=request.form.get("phone", ""),
+                    location=request.form.get("location", ""))
+    back = url_for("admin" if user.role == "Admin" else "dashboard")
+    return render_template("profile.html", user=user, errors=errors, form=form, back=back)
+
+
+# ---------------- Crop Management (Farmer only) ----------------
+@app.route("/crops")
+@login_required("Farmer")
+def crops(user):
+    """Show the list of this farmer's crops."""
+    rows = Crop.query.filter_by(user_id=user.id).order_by(Crop.sow_date.desc()).all()
+    return render_template("crops.html", user=user, crops=rows)
+
+
+@app.route("/crops/add", methods=["GET", "POST"])
+@login_required("Farmer")
+def crop_add(user):
+    """Add a new crop after checking the form."""
+    errors, form = {}, {}
+    if request.method == "POST":
+        errors, form = validate_crop(request.form)
+        if not errors:
+            db.session.add(Crop(user_id=user.id, **form))
+            db.session.commit()
+            flash("Crop saved", "success")
+            return redirect(url_for("crops"))
+        form = dict(crop_name=request.form.get("crop_name", ""),
+                    sow_date=request.form.get("sow_date", ""),
+                    harvest_date=request.form.get("harvest_date", ""))
+    return render_template("crop_form.html", user=user, errors=errors, form=form,
+                           crop_names=CROP_NAMES, today=date.today().isoformat())
 
 
 @app.route("/admin")
