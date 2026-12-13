@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgriTrack - My Crops</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<style>body{background:#f3f7f1}nav{background:#24572f}.btn-success{background:#24572f}</style></head>
+<body>
+<nav class="navbar navbar-dark mb-4"><div class="container">
+  <span class="navbar-brand">AgriTrack</span>
+  <a class="btn btn-sm btn-light" href="{{ url_for('dashboard') }}">Dashboard</a>
+</div></nav>
+<main class="container" style="max-width:760px">
+  <div class="d-flex justify-content-between mb-3">
+    <h1 class="h3">My crops</h1>
+    <a class="btn btn-success" href="{{ url_for('crop_add') }}">Add crop</a>
+  </div>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }}" role="status">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+  <div class="table-responsive">
+    <table class="table bg-white">
+      <thead><tr><th>Crop</th><th>Sown</th><th>Expected harvest</th><th>Stage</th></tr></thead>
+      <tbody>
+      {% for c in crops %}
+        <tr><td>{{ c.crop_name }}</td><td>{{ c.sow_date }}</td><td>{{ c.harvest_date }}</td><td>{{ c.stage }}</td></tr>
+      {% else %}
+        <tr><td colspan="4" class="text-center text-muted">No crops yet. Click "Add crop".</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</main></body></html>

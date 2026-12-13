@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgriTrack - My Profile</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<style>body{background:#f3f7f1}nav{background:#24572f}.btn-success{background:#24572f}</style></head>
+<body>
+<nav class="navbar navbar-dark mb-4"><div class="container">
+  <span class="navbar-brand">AgriTrack</span>
+  <a class="btn btn-sm btn-light" href="{{ back }}">Back</a>
+</div></nav>
+<main class="container" style="max-width:760px">
+  <h1 class="h3 mb-3">My profile</h1>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }}" role="status">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+  <p class="text-muted">Username: <strong>{{ user.username }}</strong> &middot; Role: <strong>{{ user.role }}</strong></p>
+  <form method="post" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="mb-3">
+      <label class="form-label" for="name">Full name</label>
+      <input class="form-control {{ 'is-invalid' if errors.name }}" id="name" name="name" maxlength="40" value="{{ form.name }}" required>
+      <div class="invalid-feedback">{{ errors.name }}</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="phone">Phone</label>
+      <input class="form-control {{ 'is-invalid' if errors.phone }}" id="phone" name="phone" maxlength="15" value="{{ form.phone }}" required>
+      <div class="invalid-feedback">{{ errors.phone }}</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="location">Location</label>
+      <input class="form-control {{ 'is-invalid' if errors.location }}" id="location" name="location" maxlength="30" value="{{ form.location }}" required>
+      <div class="invalid-feedback">{{ errors.location }}</div>
+    </div>
+    <button class="btn btn-success">Save profile</button>
+  </form>
+</main></body></html>

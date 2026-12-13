@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgriTrack - Add Crop</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<style>body{background:#f3f7f1}nav{background:#24572f}.btn-success{background:#24572f}</style></head>
+<body>
+<nav class="navbar navbar-dark mb-4"><div class="container">
+  <span class="navbar-brand">AgriTrack</span>
+  <a class="btn btn-sm btn-light" href="{{ url_for('crops') }}">Back to list</a>
+</div></nav>
+<main class="container" style="max-width:760px">
+  <h1 class="h3 mb-3">Add crop</h1>
+  <form method="post" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="mb-3">
+      <label class="form-label" for="crop_name">Crop</label>
+      <select class="form-select {{ 'is-invalid' if errors.crop_name }}" id="crop_name" name="crop_name" required>
+        <option value="">Choose a crop</option>
+        {% for n in crop_names %}
+          <option value="{{ n }}" {{ 'selected' if form.crop_name == n }}>{{ n }}</option>
+        {% endfor %}
+      </select>
+      <div class="invalid-feedback">{{ errors.crop_name }}</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="sow_date">Sowing date</label>
+      <input class="form-control {{ 'is-invalid' if errors.sow_date }}" id="sow_date" name="sow_date" type="date"
+             max="{{ today }}" value="{{ form.sow_date or '' }}" required>
+      <div class="invalid-feedback">{{ errors.sow_date }}</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="harvest_date">Expected harvest date</label>
+      <input class="form-control {{ 'is-invalid' if errors.harvest_date }}" id="harvest_date" name="harvest_date" type="date"
+             value="{{ form.harvest_date or '' }}" required>
+      <div class="invalid-feedback">{{ errors.harvest_date }}</div>
+    </div>
+    <button class="btn btn-success">Save crop</button>
+  </form>
+</main></body></html>
